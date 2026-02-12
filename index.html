@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="mn">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Neon Game Zone Ultimate</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <style>
+         :root {
+            --neon-pink: #ff2fdc;
+            --neon-blue: #00f7ff;
+            --dark-bg: #0b0b16;
+        }
+        
+        * {
+            box-sizing: border-box;
+            font-family: 'Segoe UI', sans-serif;
+        }
+        
+        body {
+            margin: 0;
+            background: radial-gradient(circle at top, #111133, var(--dark-bg));
+            color: white;
+        }
+        
+        header {
+            text-align: center;
+            padding: 30px;
+        }
+        
+        header h1 {
+            color: var(--neon-blue);
+            text-shadow: 0 0 15px var(--neon-blue);
+        }
+        
+        nav {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        
+        nav button {
+            background: none;
+            border: 2px solid var(--neon-pink);
+            color: var(--neon-pink);
+            padding: 8px 18px;
+            border-radius: 20px;
+            cursor: pointer;
+        }
+        
+        section {
+            display: none;
+            padding: 20px;
+            max-width: 1000px;
+            margin: auto;
+        }
+        
+        section.active {
+            display: block;
+        }
+        
+        .game-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+        }
+        
+        .game-card {
+            background: #111;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+        }
+        
+        .play-btn {
+            margin-top: 10px;
+            padding: 8px 16px;
+            background: var(--neon-blue);
+            border: none;
+            border-radius: 20px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        /* Modal */
+        
+        #gameModal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            display: none;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        #gameContainer {
+            background: #111;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+        }
+        
+        canvas {
+            background: black;
+            border: 2px solid var(--neon-blue);
+        }
+        
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(3, 90px);
+            gap: 5px;
+            margin: auto;
+        }
+        
+        .cell {
+            width: 90px;
+            height: 90px;
+            background: #222;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem;
+            cursor: pointer;
+        }
+        
+        .exit-btn {
+            margin-top: 15px;
+            padding: 8px 20px;
+            background: crimson;
+            border: none;
+            color: white;
+            border-radius: 20px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <h1>NEON GAME ZONE 🔥</h1>
+    </header>
+
+    <nav>
+        <button onclick="showSection('games')">Тоглоомууд</button>
+    </nav>
+
+    <section id="games" class="active">
+        <div class="game-grid">
+
+            <div class="game-card">
+                <h3>🐍 Snake</h3>
+                <button class="play-btn" onclick="openGame('snake')">Тоглох</button>
+            </div>
+
+            <div class="game-card">
+                <h3>❌⭕ Tic Tac Toe</h3>
+                <button class="play-btn" onclick="openGame('tictactoe')">Тоглох</button>
+            </div>
+
+            <div class="game-card">
+                <h3>🧠 Memory</h3>
+                <button class="play-btn" onclick="openGame('memory')">Тоглох</button>
+            </div>
+
+            <div class="game-card">
+                <h3>🚀 Clicker</h3>
+                <button class="play-btn" onclick="openGame('clicker')">Тоглох</button>
+            </div>
+
+        </div>
+    </section>
+
+    <div id="gameModal">
+        <div id="gameContainer"></div>
+    </div>
+
+    <script>
+        function showSection(id) {
+            document.querySelectorAll("section").forEach(s => s.classList.remove("active"));
+            document.getElementById(id).classList.add("active");
+        }
+
+        let animationId = null;
+
+        function closeGame() {
+            cancelAnimationFrame(animationId);
+            document.onkeydown = null;
+            document.getElementById("gameModal").style.display = "none";
+        }
+
+        function openGame(game) {
+            const modal = document.getElementById("gameModal");
+            const container = document.getElementById("gameContainer");
+            modal.style.display = "flex";
+            container.innerHTML = "";
+
+            ////////////////////////////////////////////////////
+            //////////////////// SNAKE ////////////////////////
+            ////////////////////////////////////////////////////
+            if (game === "snake") {
+                container.innerHTML = `
+<h2>Score: <span id="score">0</span></h2>
+<canvas id="snakeGame" width="400" height="400"></canvas>
+<br>
+<button class="exit-btn" onclick="closeGame()">Exit</button>
+`;
+
+                const canvas = document.getElementById("snakeGame");
+                const ctx = canvas.getContext("2d");
+
+                const grid = 20;
+                const tileCount = canvas.width / grid;
+
+                let snake = [{
+                    x: 10,
+                    y: 10
+                }];
+                let velocity = {
+                    x: 1,
+                    y: 0
+                };
+                let food = randomFood();
+                let score = 0;
+                let speed = 5;
+                let lastTime = 0;
+                let running = true;
+
+                function randomFood() {
+                    return {
+                        x: Math.floor(Math.random() * tileCount),
+                        y: Math.floor(Math.random() * tileCount)
+                    };
+                }
+
+                document.onkeydown = e => {
+                    if (e.key === "ArrowUp" && velocity.y === 0) velocity = {
+                        x: 0,
+                        y: -1
+                    };
+                    if (e.key === "ArrowDown" && velocity.y === 0) velocity = {
+                        x: 0,
+                        y: 1
+                    };
+                    if (e.key === "ArrowLeft" && velocity.x === 0) velocity = {
+                        x: -1,
+                        y: 0
+                    };
+                    if (e.key === "ArrowRight" && velocity.x === 0) velocity = {
+                        x: 1,
+                        y: 0
+                    };
+                };
+
+                function loop(timestamp) {
+                    if (!running) return;
+                    animationId = requestAnimationFrame(loop);
+                    if (timestamp - lastTime < 1000 / speed) return;
+                    lastTime = timestamp;
+                    update();
+                    draw();
+                }
+
+                function update() {
+                    const head = {
+                        x: snake[0].x + velocity.x,
+                        y: snake[0].y + velocity.y
+                    };
+
+                    if (head.x < 0 || head.x >= tileCount || head.y < 0 || head.y >= tileCount ||
+                        snake.some(s => s.x === head.x && s.y === head.y)) {
+                        running = false;
+                        setTimeout(() => alert("💀 Game Over! Score: " + score), 100);
+                        return;
+                    }
+
+                    snake.unshift(head);
+
+                    if (head.x === food.x && head.y === food.y) {
+                        score++;
+                        document.getElementById("score").textContent = score;
+                        food = randomFood();
+                        if (speed < 10) speed += 0.2;
+                    } else {
+                        snake.pop();
+                    }
+                }
+
+                function draw() {
+                    ctx.fillStyle = "black";
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                    ctx.fillStyle = "red";
+                    ctx.fillRect(food.x * grid, food.y * grid, grid, grid);
+
+                    ctx.fillStyle = "lime";
+                    snake.forEach(part => {
+                        ctx.fillRect(part.x * grid, part.y * grid, grid - 2, grid - 2);
+                    });
+                }
+
+                animationId = requestAnimationFrame(loop);
+            }
+
+            ////////////////////////////////////////////////////
+            //////////////// TIC TAC TOE //////////////////////
+            ////////////////////////////////////////////////////
+            if (game === "tictactoe") {
+                container.innerHTML = `
+<h2>Tic Tac Toe</h2>
+<div class="grid" id="board"></div>
+<button class="exit-btn" onclick="closeGame()">Exit</button>
+`;
+
+                let board = ["", "", "", "", "", "", "", "", ""];
+                const boardDiv = document.getElementById("board");
+
+                board.forEach((_, i) => {
+                    let cell = document.createElement("div");
+                    cell.className = "cell";
+                    cell.onclick = () => move(i);
+                    boardDiv.appendChild(cell);
+                });
+
+                function move(i) {
+                    if (board[i] === "") {
+                        board[i] = "X";
+                        update();
+
+                        if (checkWinner("X")) {
+                            setTimeout(() => alert("You Win!"), 100);
+                            return;
+                        }
+
+                        setTimeout(() => aiMove(), 500);
+                    }
+                }
+
+                function aiMove() {
+                    let empty = board.map((v, i) => v === "" ? i : null).filter(v => v !== null);
+                    if (empty.length === 0) {
+                        setTimeout(() => alert("Draw"), 100);
+                        return;
+                    }
+                    let random = empty[Math.floor(Math.random() * empty.length)];
+                    board[random] = "O";
+                    update();
+                    if (checkWinner("O")) {
+                        setTimeout(() => alert("AI Wins"), 100);
+                    }
+                }
+
+                function update() {
+                    document.querySelectorAll(".cell").forEach((c, i) => {
+                        c.textContent = board[i];
+                    });
+                }
+
+                function checkWinner(p) {
+                    const wins = [
+                        [0, 1, 2],
+                        [3, 4, 5],
+                        [6, 7, 8],
+                        [0, 3, 6],
+                        [1, 4, 7],
+                        [2, 5, 8],
+                        [0, 4, 8],
+                        [2, 4, 6]
+                    ];
+                    return wins.some(comb => comb.every(i => board[i] === p));
+                }
+            }
+
+            ////////////////////////////////////////////////////
+            //////////////////// MEMORY ///////////////////////
+            ////////////////////////////////////////////////////
+            if (game === "memory") {
+                let cards = ["A", "A", "B", "B", "C", "C"];
+                cards.sort(() => 0.5 - Math.random());
+
+                container.innerHTML = `
+<h2>Memory Game</h2>
+<div class="grid" id="memoryGrid"></div>
+<button class="exit-btn" onclick="closeGame()">Exit</button>
+`;
+
+                let flipped = [];
+                const gridDiv = document.getElementById("memoryGrid");
+
+                cards.forEach((card, i) => {
+                    let cell = document.createElement("div");
+                    cell.className = "cell";
+                    cell.onclick = () => flip(i);
+                    gridDiv.appendChild(cell);
+                });
+
+                function flip(i) {
+                    if (flipped.length < 2 && !gridDiv.children[i].textContent) {
+                        gridDiv.children[i].textContent = cards[i];
+                        flipped.push(i);
+
+                        if (flipped.length === 2) {
+                            setTimeout(() => {
+                                if (cards[flipped[0]] !== cards[flipped[1]]) {
+                                    gridDiv.children[flipped[0]].textContent = "";
+                                    gridDiv.children[flipped[1]].textContent = "";
+                                }
+                                flipped = [];
+                            }, 600);
+                        }
+                    }
+                }
+            }
+
+            ////////////////////////////////////////////////////
+            //////////////////// CLICKER //////////////////////
+            ////////////////////////////////////////////////////
+            if (game === "clicker") {
+                let score = 0;
+                container.innerHTML = `
+<h2>Score: <span id="clickScore">0</span></h2>
+<button class="play-btn" id="clickBtn">CLICK!</button>
+<br>
+<button class="exit-btn" onclick="closeGame()">Exit</button>
+`;
+
+                document.getElementById("clickBtn").onclick = function() {
+                    score++;
+                    document.getElementById("clickScore").textContent = score;
+                };
+            }
+        }
+    </script>
+
+</body>
+
+</html>
